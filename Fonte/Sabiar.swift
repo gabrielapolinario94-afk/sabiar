@@ -1,0 +1,150 @@
+// Sabiar para iPhone: mostra as aulas que vão dentro do aplicativo (pasta web) e faz o que a tela sozinha não consegue.
+import AVFoundation
+import UIKit
+import WebKit
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions opcoes: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        w.rootViewController = Tela()
+        w.makeKeyAndVisible()
+        window = w
+        return true
+    }
+}
+
+/// Entrega os arquivos da pasta web no endereço sabiar://app/ e respeita pedidos por partes (o tocador de som exige).
+final class Arquivos: NSObject, WKURLSchemeHandler {
+    private let raiz = Bundle.main.resourceURL!.appendingPathComponent("web").standardizedFileURL
+    private let tipos = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "json": "application/json",
+                         "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "mp3": "audio/mpeg", "webmanifest": "application/manifest+json"]
+    func webView(_ webView: WKWebView, start tarefa: WKURLSchemeTask) {
+        guard let url = tarefa.request.url else { return }
+        let nome = url.path == "/" || url.path.isEmpty ? "/index.html" : url.path
+        let arq = raiz.appendingPathComponent(nome).standardizedFileURL
+        guard arq.path.hasPrefix(raiz.path + "/"), let tudo = try? Data(contentsOf: arq, options: .mappedIfSafe) else {
+            tarefa.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!)
+            tarefa.didFinish()
+            return
+        }
+        var cab = ["Content-Type": tipos[arq.pathExtension.lowercased()] ?? "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "no-cache"]
+        var corpo = tudo, codigo = 200
+        if let f = tarefa.request.value(forHTTPHeaderField: "Range"), f.hasPrefix("bytes="), !tudo.isEmpty {
+            let p = f.dropFirst(6).split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+            if p.count == 2, p[0] != nil || p[1] != nil {
+                let de = p[0] ?? max(0, tudo.count - p[1]!), ate = p[0] == nil ? tudo.count - 1 : min(p[1] ?? tudo.count - 1, tudo.count - 1)
+                if de <= ate {
+                    corpo = tudo.subdata(in: de..<(ate + 1)); codigo = 206
+                    cab["Content-Range"] = "bytes \(de)-\(ate)/\(tudo.count)"
+                }
+            }
+        }
+        cab["Content-Length"] = String(corpo.count)
+        tarefa.didReceive(HTTPURLResponse(url: url, statusCode: codigo, httpVersion: "HTTP/1.1", headerFields: cab)!)
+        tarefa.didReceive(corpo)
+        tarefa.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop tarefa: WKURLSchemeTask) {}
+}
+
+final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+    private var web: WKWebView!
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let fundo = UIColor(red: 0xf4 / 255, green: 0xf6 / 255, blue: 0xfb / 255, alpha: 1)
+        view.backgroundColor = fundo
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(Arquivos(), forURLScheme: "sabiar")
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "sabiar")
+        c.allowsInlineMediaPlayback = true
+        c.mediaTypesRequiringUserActionForPlayback = []
+        web = WKWebView(frame: .zero, configuration: c)
+        web.uiDelegate = self
+        web.navigationDelegate = self
+        web.isOpaque = false
+        web.backgroundColor = fundo
+        web.scrollView.backgroundColor = fundo
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(web)
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        abre()
+    }
+    private func abre() { web.load(URLRequest(url: URL(string: "sabiar://app/index.html")!)) }
+
+    // MARK: pedidos da tela
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == "sabiar", let d = m.body as? [String: Any], let acao = d["acao"] as? String else { replyHandler(nil, "pedido"); return }
+        switch acao {
+        case "compartilha": compartilha(nome: d["nome"] as? String ?? "backup.json", texto: d["texto"] as? String ?? "", replyHandler)
+        case "baixa":
+            let urls = (d["urls"] as? [String] ?? []).compactMap { URL(string: $0) }
+            Task { @MainActor in replyHandler(await self.baixa(urls), nil) }
+        default: replyHandler(nil, "pedido")
+        }
+    }
+    private func compartilha(nome: String, texto: String, _ fim: @escaping (Any?, String?) -> Void) {
+        let arq = FileManager.default.temporaryDirectory.appendingPathComponent((nome as NSString).lastPathComponent)
+        do { try texto.write(to: arq, atomically: true, encoding: .utf8) } catch { fim(false, nil); return }
+        let a = UIActivityViewController(activityItems: [arq], applicationActivities: nil)
+        a.popoverPresentationController?.sourceView = view
+        a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(a, animated: true) { fim(true, nil) }
+    }
+    /// Livros grátis: só dos sites do catálogo. Devolve { dados } em base64 ou { erro }.
+    private func baixa(_ urls: [URL]) async -> [String: String] {
+        let sites = ["gutenberg.pglaf.org", "mirror.cs.odu.edu", "ws-export.wmcloud.org"]
+        var chegou = false
+        for u in urls where u.scheme == "https" && sites.contains(u.host ?? "") {
+            var r = URLRequest(url: u, timeoutInterval: 120)
+            r.setValue("LeitorDeLivros/1.0", forHTTPHeaderField: "User-Agent")
+            guard let (b, resp) = try? await URLSession.shared.data(for: r) else { continue }
+            chegou = true
+            if (resp as? HTTPURLResponse)?.statusCode == 200, b.count < 100_000_000, b.starts(with: [0x50, 0x4b]) { return ["dados": b.base64EncodedString()] }
+        }
+        return ["erro": chegou ? "semarquivo" : "internet"]
+    }
+
+    // MARK: janelas, endereços e microfone
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage t: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = UIAlertController(title: nil, message: t, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        mostra(a) { completionHandler() }
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage t: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = UIAlertController(title: nil, message: t, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { _ in completionHandler(false) })
+        a.addAction(UIAlertAction(title: "Continuar", style: .default) { _ in completionHandler(true) })
+        mostra(a) { completionHandler(false) }
+    }
+    private func mostra(_ a: UIAlertController, senao: () -> Void) { if presentedViewController == nil { present(a, animated: true) } else { senao() } }
+    private func fora(_ u: URL?) { if let u, ["https", "http"].contains(u.scheme ?? "") { UIApplication.shared.open(u) } }
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? { fora(a.request.url); return nil }
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if a.targetFrame == nil || ["sabiar", "about"].contains(a.request.url?.scheme ?? "") { decisionHandler(.allow) } else { fora(a.request.url); decisionHandler(.cancel) }
+    }
+    func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(type == .microphone && o.protocol == "sabiar" ? .grant : .deny)
+    }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { abre() }
+
+    // MARK: teste automático, só no simulador: roda web/_teste.js e grava o resultado
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        #if targetEnvironment(simulator)
+        guard let u = Bundle.main.url(forResource: "_teste", withExtension: "js", subdirectory: "web"), let js = try? String(contentsOf: u, encoding: .utf8) else { return }
+        let saida = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("teste.json")
+        w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+            let t: String
+            switch r { case .success(let v): t = v as? String ?? "\(v)"; case .failure(let e): t = "FALHA \(e)" }
+            try? t.write(to: saida, atomically: true, encoding: .utf8)
+        }
+        #endif
+    }
+}

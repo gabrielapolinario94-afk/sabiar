@@ -1,0 +1,30 @@
+name: Sabiar
+options: { bundleIdPrefix: br.sabiar, deploymentTarget: { iOS: "16.4" } }
+targets:
+  Sabiar:
+    type: application
+    platform: iOS
+    sources:
+      - Fonte
+      - Icones.xcassets
+      - { path: web, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.sabiar.app
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Sabiar
+        CFBundleShortVersionString: "1.13"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: pt-BR
+        CFBundleLocalizations: [pt-BR]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSMicrophoneUsageDescription: O Sabiar grava a sua voz no curso de inglês para você comparar com o modelo. A gravação fica no seu iPhone.
+        ITSAppUsesNonExemptEncryption: false
