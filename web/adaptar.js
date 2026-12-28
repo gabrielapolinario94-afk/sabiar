@@ -2,6 +2,16 @@
 /* no aplicativo de verdade (pasta app) há uma ponte com o iPhone; no site instalado, não */
 const ipNativo = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sabiar);
 const ipPede = d => window.webkit.messageHandlers.sabiar.postMessage(d);
+/* no aplicativo, quem fala é a voz do iPhone (AVSpeechSynthesizer), com a mesma forma que a página já usa */
+if (ipNativo) {
+  const ouve = [], voz = { lista: [], atual: null, getVoices: () => voz.lista, addEventListener: (n, f) => n === 'voiceschanged' && ouve.push(f),
+    cancel() { voz.atual = null; ipPede({ acao: 'cala' }).catch(() => {}); },
+    speak(u) { voz.atual = u; ipPede({ acao: 'fala', texto: u.text, voz: u.voice ? u.voice.voiceURI : '', vel: u.rate || 1 }).then(ok => { if (voz.atual !== u) return; voz.atual = null; if (ok && u.onend) u.onend({}); else if (!ok && u.onerror) u.onerror({ error: 'falhou' }); }, () => { if (voz.atual === u && u.onerror) u.onerror({ error: 'falhou' }); }); } };
+  Object.defineProperty(window, 'speechSynthesis', { value: voz, configurable: true });
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(t) { this.text = t; this.rate = 1; } }, configurable: true });
+  const busca = () => ipPede({ acao: 'vozes' }).then(l => { voz.lista = l.map(v => ({ name: v.nome, voiceURI: v.id, lang: 'pt-BR' })); ouve.forEach(f => f()); }).catch(() => {});
+  busca(); document.addEventListener('visibilitychange', () => { if (!document.hidden) busca(); }); // a pessoa pode ter baixado outra voz em Ajustes
+}
 const ipInstalado = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 /* ---------- barra de baixo e menu ---------- */

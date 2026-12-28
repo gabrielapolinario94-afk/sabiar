@@ -49,7 +49,7 @@ final class Arquivos: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop tarefa: WKURLSchemeTask) {}
 }
 
-final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
+final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply, AVSpeechSynthesizerDelegate {
     private var web: WKWebView!
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
@@ -84,12 +84,49 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == "sabiar", let d = m.body as? [String: Any], let acao = d["acao"] as? String else { replyHandler(nil, "pedido"); return }
         switch acao {
         case "compartilha": compartilha(nome: d["nome"] as? String ?? "backup.json", texto: d["texto"] as? String ?? "", replyHandler)
+        case "vozes": replyHandler(vozes(), nil)
+        case "cala": cala(); replyHandler(true, nil)
+        case "fala": fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", vel: (d["vel"] as? NSNumber)?.floatValue ?? 1, replyHandler)
         case "baixa":
             let urls = (d["urls"] as? [String] ?? []).compactMap { URL(string: $0) }
             Task { @MainActor in replyHandler(await self.baixa(urls), nil) }
         default: replyHandler(nil, "pedido")
         }
     }
+    // MARK: voz do iPhone
+    private let falante = AVSpeechSynthesizer()
+    private var falando: (frase: AVSpeechUtterance, fim: (Any?, String?) -> Void)?
+    private func vozes() -> [[String: String]] {
+        AVSpeechSynthesisVoice.speechVoices().filter { v in
+            guard v.language == "pt-BR" else { return false }
+            if #available(iOS 17.0, *) { return !v.voiceTraits.contains(.isNoveltyVoice) }
+            return true
+        }.map { v in
+            let q = v.quality == .default ? "" : v.quality == .enhanced ? "aprimorada" : "premium", marcada = v.name.contains("(")
+            return ["id": v.identifier, "nome": q.isEmpty || marcada ? v.name : "\(v.name) (\(q))"]
+        }
+    }
+    private func acaba(_ ok: Bool, _ u: AVSpeechUtterance? = nil) {
+        guard let f = falando, u == nil || u === f.frase else { return }
+        falando = nil
+        f.fim(ok, nil)
+    }
+    private func cala() { acaba(false); falante.stopSpeaking(at: .immediate) }
+    private func fala(_ texto: String, voz: String, vel: Float, _ fim: @escaping (Any?, String?) -> Void) {
+        cala()
+        guard !texto.isEmpty, let v = AVSpeechSynthesisVoice(identifier: voz) ?? AVSpeechSynthesisVoice(language: "pt-BR") else { fim(false, nil); return }
+        falante.delegate = self
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers]) // fala mesmo no silencioso e junto com a trilha
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let u = AVSpeechUtterance(string: texto)
+        u.voice = v
+        u.rate = min(0.65, max(0.3, AVSpeechUtteranceDefaultSpeechRate + (vel - 1) * 0.25))
+        falando = (u, fim)
+        falante.speak(u)
+    }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { DispatchQueue.main.async { self.acaba(true, u) } }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { DispatchQueue.main.async { self.acaba(false, u) } }
+
     private func compartilha(nome: String, texto: String, _ fim: @escaping (Any?, String?) -> Void) {
         let arq = FileManager.default.temporaryDirectory.appendingPathComponent((nome as NSString).lastPathComponent)
         do { try texto.write(to: arq, atomically: true, encoding: .utf8) } catch { fim(false, nil); return }

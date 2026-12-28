@@ -45,3 +45,4 @@ input:not([type=checkbox]):not([type=range]),select,textarea{font-size:max(16px,
   #falaBarra button{flex:1 1 auto}#falaBarra .fala-des{order:1}#falaBarra label{order:2;font-size:0;gap:0;flex:1 1 90px;min-width:0}#falaBarra .fala-voz{flex-grow:3}#falaBarra select{width:100%;min-width:0}#falaBarra .tri-atalho{order:3}
   .meta .mrow .mut{grid-column:3/-1;text-align:right}
 }
+@media (max-width:860px){.ing-dias{gap:5px}.ing-dias .jt{padding:8px 0;font-size:13px;text-align:center}.ing-dia{min-width:0;font-size:12px}.lesson code,.jeito code,.card code{overflow-wrap:anywhere}.lesson,.jeito{overflow-wrap:break-word}}
