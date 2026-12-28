@@ -1,0 +1,47 @@
+/* Ajustes de tela para iPhone (vale também para iPad e para o teste no navegador) */
+:root{--ip-barra:calc(56px + env(safe-area-inset-bottom))}
+html{-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,system-ui,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;padding-top:env(safe-area-inset-top)}
+button,label,summary,a{touch-action:manipulation}
+input:not([type=checkbox]):not([type=range]),select,textarea{font-size:max(16px,1em)!important} /* menor que 16px, o iPhone dá zoom ao tocar */
+.app{display:block}
+.main{padding:16px max(16px,env(safe-area-inset-right)) calc(var(--ip-barra) + 28px) max(16px,env(safe-area-inset-left));margin:0 auto}
+.fala-on .main{padding-bottom:calc(var(--ip-barra) + 110px)}
+/* menu em tela cheia */
+.side{display:none;position:fixed;inset:0;height:auto;z-index:60;flex-direction:column;flex-wrap:nowrap;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overscroll-behavior:contain}
+.ip-menu .side{display:flex}.ip-menu{overflow:hidden}
+.side .nav{padding:12px;flex:none}.side .mini{display:block}.side .brand{width:auto}
+.ip-fecha{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(18px + env(safe-area-inset-top));background:#24365f;color:#fff;border:0;border-radius:10px;padding:11px 14px}
+/* barra de baixo */
+.ip-barra{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;background:#fff;border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.ip-barra button{flex:1;height:56px;background:none;border:0;padding:5px 0 0;color:var(--mut);font-size:12px;position:relative;display:flex;flex-direction:column;align-items:center;gap:1px}
+.ip-barra span{font-size:21px;line-height:1.25;filter:grayscale(1);opacity:.75}.ip-barra .on{color:var(--pri-d);font-weight:700}.ip-barra .on span{filter:none;opacity:1}
+.ip-barra .badge{position:absolute;top:3px;left:calc(50% + 6px);background:#ffb703;color:#2b1c00;border-radius:999px;font:700 11px/16px system-ui;padding:0 5px}
+.ip-instala{border:2px solid var(--pri);background:var(--pri-l);margin-bottom:14px}.ip-instala p{margin:0}
+#falaBarra{left:10px;right:10px;bottom:calc(var(--ip-barra) + 8px);max-width:none;justify-content:center;gap:6px}
+#falaBarra button{min-height:40px}#falaBarra .fala-aviso{min-width:0}
+.trilha button{width:38px;height:38px}.btn.sm{padding:8px 13px}.pl-alca{width:18px;height:18px;right:-9px;bottom:-9px;border-radius:50%;touch-action:none}
+.pv-topo,.lv-fixo{top:env(safe-area-inset-top)}
+@media (max-width:860px){
+  h1{font-size:24px}.card{padding:15px 16px}
+  .lv-estante,.lv-grade,.tr-menu,.pv-grade{grid-template-columns:minmax(0,1fr)}
+  .pv-q{justify-content:space-between}.pv-l{width:44px;height:40px}
+  .g3:has(.tile){grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tile{padding:12px 10px}.tile .n{font-size:22px}.tile .l{line-height:1.25}
+  .pesos .li{grid-template-columns:minmax(0,1fr) auto}.pesos .li .bar{grid-column:1/-1;grid-row:2}
+  .mp-li{grid-template-columns:minmax(0,1fr) auto}.mp-li .mp-qs{grid-column:1/-1;grid-row:2}.mp-blocos{columns:auto}
+  .mp{width:32px;height:32px}
+  .lesson table,.jeito table,.card>table.tab{display:block;overflow-x:auto;max-width:100%}
+  .conta{max-width:100%;overflow-x:auto;display:block;padding:10px 12px;font-size:16px}
+  .chip{min-width:0;padding:10px 12px;font-size:24px}.grade th,.grade td{min-width:52px;padding:6px 9px}
+  .textolei .disp{overflow-wrap:anywhere}.disp.n1{padding-left:14px}.disp.n2{padding-left:26px}.disp.n3{padding-left:36px}
+  .lv-texto{padding:18px 16px}.lv-topo label,.lv-trilha label{max-width:100%}.lv-topo select,.lv-trilha select{max-width:100%;min-width:0}
+  .campo,.campo input,.campo select{width:100%}.pl-form{order:5;flex-basis:100%}
+  .fc{padding:18px 14px}.ing-teste>div{min-width:0}.ing-proj{grid-template-columns:repeat(2,1fr)}
+  .topic{flex-wrap:wrap}.topic .nm{min-width:60%}
+}
+/* barra da voz compacta: botões em cima, velocidade e voz embaixo */
+@media (max-width:860px){
+  #falaBarra .fala-aviso{display:none}.ip-semvoz #falaBarra .fala-aviso{display:block;flex-basis:100%;text-align:center}
+  #falaBarra button{flex:1 1 auto}#falaBarra .fala-des{order:1}#falaBarra label{order:2;font-size:0;gap:0;flex:1 1 90px;min-width:0}#falaBarra .fala-voz{flex-grow:3}#falaBarra select{width:100%;min-width:0}#falaBarra .tri-atalho{order:3}
+  .meta .mrow .mut{grid-column:3/-1;text-align:right}
+}
