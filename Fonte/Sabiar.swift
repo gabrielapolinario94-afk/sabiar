@@ -51,6 +51,7 @@ final class Arquivos: NSObject, WKURLSchemeHandler {
 
 final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply, AVSpeechSynthesizerDelegate {
     private var web: WKWebView!
+    private let leitor = Leitor()
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 
     override func viewDidLoad() {
@@ -77,6 +78,7 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         ])
         abre()
     }
+    override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); leitor.descansa() }
     private func abre() { web.load(URLRequest(url: URL(string: "sabiar://app/index.html")!)) }
 
     // MARK: pedidos da tela
@@ -84,6 +86,10 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == "sabiar", let d = m.body as? [String: Any], let acao = d["acao"] as? String else { replyHandler(nil, "pedido"); return }
         switch acao {
         case "compartilha": compartilha(nome: d["nome"] as? String ?? "backup.json", texto: d["texto"] as? String ?? "", replyHandler)
+        case "leitorTem": replyHandler(leitor.vozes, nil)
+        case "leitorPrepara": leitor.prepara(replyHandler)
+        case "leitorLimpa": leitor.limpa(); replyHandler(true, nil)
+        case "leitorFala": leitor.fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", pausa: (d["pausa"] as? NSNumber)?.intValue ?? 0, passos: (d["passos"] as? NSNumber)?.intValue, replyHandler)
         case "vozes": replyHandler(vozes(), nil)
         case "cala": cala(); replyHandler(true, nil)
         case "fala": fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", vel: (d["vel"] as? NSNumber)?.floatValue ?? 1, replyHandler)

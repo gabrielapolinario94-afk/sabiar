@@ -193,14 +193,14 @@ function falaBarra() {
     b.innerHTML = c.on ? `<button data-fala="volta" title="Voltar um parágrafo" aria-label="Voltar um parágrafo">⏮</button><button class="fala-pri" data-fala="pausa"></button><button data-fala="pula" title="Pular para o próximo parágrafo" aria-label="Pular para o próximo parágrafo">⏭</button>
       <span class="fala-aviso" role="status"></span>
       <label>Velocidade <select data-falavel>${FALA_VEL.map(v => `<option value="${v}" ${v === c.vel ? 'selected' : ''}>${String(v).replace('.', ',')}×</option>`).join('')}</select></label>
-      <label class="fala-voz">Voz <select data-falavoz>${ipVozOpcoes()}</select></label>
+      <label class="fala-voz">Voz <select data-falavoz>${FALA.natural ? falaOpcoes() : ipVozOpcoes()}</select></label>
       <button class="fala-des" data-fala="liga" aria-label="Desligar a voz">🔇</button>` : '<button class="fala-pri" data-fala="liga">🔊 Ouvir</button>'; trBotao(); // trilha.js: o atalho da trilha mora nesta barra
   }
   if (!c.on) return;
   const p = $('[data-fala=pausa]', b), rot = toca ? '⏸ Pausar' : e === 'pausado' ? '▶ Continuar' : '▶ Ouvir'; if (p.textContent !== rot) p.textContent = rot;
   const av = { preparando: 'Preparando a voz…', lendo: FALA.natural ? 'Lendo' : 'Lendo', pausado: 'Pausado', semvoz: 'Não encontrei nenhuma voz neste iPhone.' }[e] || (FALA.fila.length ? 'Terminei de ler' : 'Toque em um parágrafo para ouvir'), s = $('.fala-aviso', b);
   if (s.textContent !== av) s.textContent = av;
-  $('.fala-voz', b).hidden = ipVozes().length < 2;
+  $('.fala-voz', b).hidden = !FALA.natural && ipVozes().length < 2;
 }
 function falaLiga() {
   const c = falaCfg(); c.on = !c.on; salvar(); falaCala(); FALA.fila = []; FALA.estado = 'parado'; falaMarca(null);
@@ -223,7 +223,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.matches('[data-falavel]')) { falaCfg().vel = +e.target.value; FALA.som.playbackRate = FALA.som.defaultPlaybackRate = falaCfg().vel; salvar(); if (!FALA.natural && FALA.estado === 'lendo') falaToca(FALA.pos); }
-  else if (e.target.matches('[data-falavoz]')) { falaCfg().vozIphone = e.target.value; salvar(); if (FALA.estado === 'lendo' || FALA.estado === 'preparando') { falaCala(); falaToca(FALA.pos); } else FALA.meio = false; }
+  else if (e.target.matches('[data-falavoz]')) { falaCfg()[FALA.natural ? 'voz' : 'vozIphone'] = e.target.value; salvar(); if (FALA.estado === 'lendo' || FALA.estado === 'preparando') { falaCala(); falaToca(FALA.pos); } else FALA.meio = false; }
 });
 for (const ev of ['wheel', 'touchmove']) document.addEventListener(ev, () => { FALA.rolou = Date.now(); }, { passive: true });
 document.addEventListener('DOMContentLoaded', async () => {

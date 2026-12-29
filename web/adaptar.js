@@ -4,6 +4,11 @@ const ipNativo = !!(window.webkit && window.webkit.messageHandlers && window.web
 const ipPede = d => window.webkit.messageHandlers.sabiar.postMessage(d);
 /* no aplicativo, quem fala é a voz do iPhone (AVSpeechSynthesizer), com a mesma forma que a página já usa */
 if (ipNativo) {
+  /* as vozes naturais (as mesmas do computador) vão dentro do aplicativo: faz o papel do leitor do main.js */
+  window.leitor = {
+    tem: () => ipPede({ acao: 'leitorTem' }).catch(() => []), prepara: () => ipPede({ acao: 'leitorPrepara' }).catch(() => false), limpa: () => ipPede({ acao: 'leitorLimpa' }).catch(() => {}),
+    fala: (texto, voz, pausa, passos) => ipPede({ acao: 'leitorFala', texto, voz, pausa, ...(passos ? { passos } : {}) }).then(r => r.wav ? { ...r, wav: Uint8Array.from(atob(r.wav), c => c.charCodeAt(0)) } : r, () => ({ erro: 'voz' }))
+  };
   const ouve = [], voz = { lista: [], atual: null, getVoices: () => voz.lista, addEventListener: (n, f) => n === 'voiceschanged' && ouve.push(f),
     cancel() { voz.atual = null; ipPede({ acao: 'cala' }).catch(() => {}); },
     speak(u) { voz.atual = u; ipPede({ acao: 'fala', texto: u.text, voz: u.voice ? u.voice.voiceURI : '', vel: u.rate || 1 }).then(ok => { if (voz.atual !== u) return; voz.atual = null; if (ok && u.onend) u.onend({}); else if (!ok && u.onerror) u.onerror({ error: 'falhou' }); }, () => { if (voz.atual === u && u.onerror) u.onerror({ error: 'falhou' }); }); } };
