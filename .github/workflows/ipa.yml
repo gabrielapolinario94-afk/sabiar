@@ -3,7 +3,8 @@ on: { push: { branches: [ledor] } }
 permissions: { contents: read }
 jobs:
   teste:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } } # grupos diferentes: às vezes um deles fica sem máquina livre
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -37,9 +38,10 @@ jobs:
           P
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: teste, path: resultado }
+        with: { name: "teste-${{ matrix.os }}", path: resultado }
   ipa:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } } # grupos diferentes: às vezes um deles fica sem máquina livre
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -58,4 +60,4 @@ jobs:
           if grep -a -q -E "data.microsoft.com|ORT_DISABLE_TELEMETRY" dev/Release-iphoneos/Ledor.app/Ledor; then echo "motor com envio de estatisticas"; exit 1; fi
           mkdir -p Payload resultado && cp -R dev/Release-iphoneos/Ledor.app Payload/ && otool -L Payload/Ledor.app/Ledor && zip -qry resultado/Ledor.ipa Payload && ls -la resultado
       - uses: actions/upload-artifact@v4
-        with: { name: Ledor, path: resultado, compression-level: 0 }
+        with: { name: "Ledor-${{ matrix.os }}", path: resultado, compression-level: 0 }
