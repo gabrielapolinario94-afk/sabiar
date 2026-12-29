@@ -52,11 +52,11 @@ final class Arquivos: NSObject, WKURLSchemeHandler {
 final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply, AVSpeechSynthesizerDelegate {
     private var web: WKWebView!
     private let leitor = Leitor()
-    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .default }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let fundo = UIColor(red: 0xf4 / 255, green: 0xf6 / 255, blue: 0xfb / 255, alpha: 1)
+        let fundo = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0x17 / 255, green: 0x15 / 255, blue: 0x12 / 255, alpha: 1) : UIColor(red: 0xf6 / 255, green: 0xf1 / 255, blue: 0xe7 / 255, alpha: 1) } // o mesmo --bg de estilo.css
         view.backgroundColor = fundo
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(Arquivos(), forURLScheme: "ledor")
