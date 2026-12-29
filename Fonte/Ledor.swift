@@ -52,6 +52,7 @@ final class Arquivos: NSObject, WKURLSchemeHandler {
 final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply, AVSpeechSynthesizerDelegate {
     private var web: WKWebView!
     private let leitor = Leitor()
+    private lazy var tocador = Tocador(leitor)
     override var preferredStatusBarStyle: UIStatusBarStyle { .default }
 
     override func viewDidLoad() {
@@ -76,6 +77,19 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
             web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+        tocador.avisa = { [weak self] e, fim in
+            guard let w = self?.web else { fim(false); return }
+            w.callAsyncJavaScript("return window.falaEvento ? falaEvento(e) : false", arguments: ["e": e], in: nil, in: .page) { r in
+                if case .success(let v) = r { fim(v as? Bool ?? false) } else { fim(false) }
+            }
+        }
+        #if targetEnvironment(simulator)
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self?.web.evaluateJavaScript("JSON.stringify([FALA.estado, LV.cap, LV.par, FALA.pos, document.querySelectorAll('.lendo').length])") { v, _ in Tocador.anota("PAGINA \(v ?? "nada")") }
+            }
+        }
+        #endif
         abre()
     }
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning(); leitor.descansa() }
@@ -87,8 +101,20 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         switch acao {
         case "leitorTem": replyHandler(leitor.vozes, nil)
         case "leitorPrepara": leitor.prepara(replyHandler)
-        case "leitorLimpa": leitor.limpa(); replyHandler(true, nil)
         case "leitorFala": leitor.fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", pausa: (d["pausa"] as? NSNumber)?.intValue ?? 0, passos: (d["passos"] as? NSNumber)?.intValue, replyHandler)
+        case "toca": tocador.toca(d); replyHandler(true, nil)
+        case "tocaMais": tocador.tocaMais(d); replyHandler(true, nil)
+        case "tocaPausa": tocador.pausa(); replyHandler(true, nil)
+        case "tocaSegue": tocador.segue(); replyHandler(true, nil)
+        case "tocaPula": tocador.pula((d["d"] as? NSNumber)?.intValue ?? 1); replyHandler(true, nil)
+        case "tocaPara": tocador.para(); replyHandler(true, nil)
+        case "tocaVel": tocador.ajustaVel(d["vel"]); replyHandler(true, nil)
+        case "tocaCapa": tocador.ajustaCapa(d); replyHandler(true, nil)
+        case "tocaEstado": replyHandler(tocador.comoEsta(), nil)
+        case "trilhaAbre": replyHandler(tocador.trilhaAbre(d["chave"] as? String ?? "", ganho: (d["ganho"] as? NSNumber)?.floatValue ?? 0), nil)
+        case "trilhaParte": replyHandler(tocador.trilhaParte(d), nil)
+        case "trilhaVol": tocador.trilhaVolume((d["ganho"] as? NSNumber)?.floatValue ?? 0); replyHandler(true, nil)
+        case "trilhaPara": tocador.trilhaPara(); replyHandler(true, nil)
         case "vozes": replyHandler(vozes(), nil)
         case "cala": cala(); replyHandler(true, nil)
         case "fala": fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", vel: (d["vel"] as? NSNumber)?.floatValue ?? 1, replyHandler)
@@ -121,7 +147,7 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         cala()
         guard !texto.isEmpty, let v = AVSpeechSynthesisVoice(identifier: voz) ?? AVSpeechSynthesisVoice(language: "pt-BR") else { fim(false, nil); return }
         falante.delegate = self
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers]) // fala mesmo no silencioso e junto com a trilha
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default) // fala mesmo no silencioso
         try? AVAudioSession.sharedInstance().setActive(true)
         let u = AVSpeechUtterance(string: texto)
         u.voice = v

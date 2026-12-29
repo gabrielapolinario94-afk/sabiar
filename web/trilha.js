@@ -109,14 +109,44 @@ const trTema = () => { const x = lvItem(); return x && TR_TEMAS[x.trilha] ? x.tr
 /* ---------- tocar ---------- */
 const triAberto = () => view.name === 'livros' && !!view.id && LV.id === view.id && !!LV.livro;
 const trGanho = () => (trCfg().vol / 100) ** 2 * 2;
-function trVolume(seg = .4) { if (TRI.vol) TRI.vol.gain.setTargetAtTime(trGanho(), TRI.ctx.currentTime, seg / 3); }
+function trVolume(seg = .4) { if (ipNativo) ipPede({ acao: 'trilhaVol', ganho: trGanho() }).catch(() => {}); else if (TRI.vol) TRI.vol.gain.setTargetAtTime(trGanho(), TRI.ctx.currentTime, seg / 3); }
 const trFalando = () => FALA.estado === 'lendo' || FALA.estado === 'preparando';
 function trCiclo() {
   if (!TRI.motor) return; TRI.motor.agenda(TRI.ctx.currentTime + 6);
   const v = trFalando(); if (v !== TRI.falando) { TRI.falando = v; const t = TRI.ctx.currentTime; TRI.baixa.gain.setTargetAtTime(v ? .35 : 1, t, v ? .35 : 1.2); TRI.corte.gain.setTargetAtTime(v ? -7 : 0, t, .5); } // com a voz: um terço do volume, e abre espaço onde ficam as consoantes
 }
+/* no aplicativo: compõe pedaços de música, um diferente do outro, e entrega ao tocador, que os repete em roda. Assim a trilha segue com a tela apagada.
+   O primeiro é curto, para começar logo. Cada um já entra e sai aos poucos: o tocador sobrepõe as pontas. */
+const TR_PEDACOS = [45, 130, 130, 130], TR_TAXA = 32000, TR_PONTA = 4;
+async function trGrava(k, chave, n, lote) {
+  const seg = TR_PEDACOS[n], c = new OfflineAudioContext(2, seg * TR_TAXA, TR_TAXA), g = c.createGain(); g.connect(c.destination);
+  const m = trMotor(c, TR_TEMAS[k], trSemente(LV.id || ''), { musica: trCfg().musica, vez: (Date.now() + n) % 1e6, entrada: n ? 1.5 : .5 }); m.saida.connect(g);
+  const sobe = Float32Array.from({ length: 65 }, (_, i) => Math.sin(i / 64 * Math.PI / 2)), desce = sobe.slice().reverse();
+  g.gain.setValueCurveAtTime(sobe, 0, TR_PONTA); g.gain.setValueCurveAtTime(desce, seg - TR_PONTA - .05, TR_PONTA);
+  for (let t = 4; t < seg; t += 4) c.suspend(t).then(() => { m.agenda(t + 7); c.resume(); }); // compõe aos poucos, como ao vivo
+  m.agenda(7); const b = await c.startRendering(); m.fecha();
+  const e = b.getChannelData(0), d = b.getChannelData(1), tot = b.length, passo = TR_TAXA * 6;
+  for (let i = 0; i < tot; i += passo) {
+    await new Promise(r => setTimeout(r, 0)); if (TRI.chave !== chave || TRI.lote !== lote) return false;
+    const fim = Math.min(tot, i + passo), cab = i ? 0 : 44, v = new DataView(new ArrayBuffer(cab + (fim - i) * 4));
+    if (cab) { const w = (p, s) => [...s].forEach((x, j) => v.setUint8(p + j, x.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + tot * 4, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, TR_TAXA, true); v.setUint32(28, TR_TAXA * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, tot * 4, true); }
+    for (let j = i, p = cab; j < fim; j++, p += 4) { v.setInt16(p, Math.max(-1, Math.min(1, e[j])) * 32767, true); v.setInt16(p + 2, Math.max(-1, Math.min(1, d[j])) * 32767, true); }
+    const u = new Uint8Array(v.buffer); let s = ''; for (let j = 0; j < u.length; j += 32768) s += String.fromCharCode(...u.subarray(j, j + 32768));
+    if (!await ipPede({ acao: 'trilhaParte', chave, n, inicio: !i, fim: fim === tot, dados: btoa(s) })) return false;
+  }
+  return true;
+}
+async function trNativa(k, chave) {
+  const lote = TRI.lote = (TRI.lote || 0) + 1;
+  try {
+    for (let n = await ipPede({ acao: 'trilhaAbre', chave, ganho: trGanho() }); n < TR_PEDACOS.length; n++) {
+      await new Promise(r => setTimeout(r, n ? 2000 : 60)); if (TRI.chave !== chave || TRI.lote !== lote || !await trGrava(k, chave, n, lote)) return; TRI.pronta = n + 1;
+    }
+  } catch (e) { TRI.erro = String(e); }
+}
 function trToca() {
-  const k = trTema(), chave = LV.id + '|' + k; if (TRI.chave === chave) return;
+  const k = trTema(), chave = LV.id + '|' + k + (ipNativo && !trCfg().musica ? '|ambiente' : ''); if (TRI.chave === chave) return;
+  if (ipNativo) { TRI.chave = chave; trNativa(k, chave); return; }
   if (!TRI.ctx) {
     const c = TRI.ctx = new AudioContext({ latencyHint: 'playback' }); TRI.vol = c.createGain(); TRI.baixa = c.createGain(); TRI.corte = c.createBiquadFilter(); TRI.corte.type = 'peaking'; TRI.corte.frequency.value = 2200; TRI.corte.Q.value = .6;
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 6; lim.attack.value = .01; lim.release.value = .3; TRI.corte.connect(TRI.baixa); TRI.baixa.connect(TRI.vol); TRI.vol.connect(lim); lim.connect(c.destination);
@@ -127,6 +157,7 @@ function trToca() {
   setTimeout(comeca, 60); // a tela do livro aparece antes de o som ser preparado
 }
 function trPara(troca) {
+  if (ipNativo) { TRI.chave = ''; ipPede({ acao: 'trilhaPara' }).catch(() => {}); return; }
   TRI.chave = ''; clearInterval(TRI.relogio); const m = TRI.motor, g = TRI.entra; TRI.motor = null; TRI.entra = null; if (!TRI.ctx) return;
   if (m) { const t = TRI.ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .25); setTimeout(() => { m.fecha(); g.disconnect(); }, 1500); }
   if (!troca) { clearTimeout(TRI.dorme); TRI.dorme = setTimeout(() => { if (!TRI.motor) TRI.ctx.suspend(); }, 1700); }
@@ -153,6 +184,6 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'trTema') { const v = e.target.value, x = lvItem(); if (x) x.trilha = v; window.livros.guarda(LV.id, { trilha: v }); trRefaz(); $('#trTema').focus(); trilhaAposRender(); }
-  else if (e.target.id === 'trMusica') { trCfg().musica = e.target.checked; salvar(); if (TRI.motor) TRI.motor.musica(e.target.checked); trRefaz(); $('#trMusica').focus(); }
+  else if (e.target.id === 'trMusica') { trCfg().musica = e.target.checked; salvar(); if (TRI.motor) TRI.motor.musica(e.target.checked); else trilhaAposRender(); trRefaz(); $('#trMusica').focus(); }
 });
 document.addEventListener('input', e => { if (e.target.id === 'trVol') { trCfg().vol = +e.target.value; salvar(); trVolume(); } });
