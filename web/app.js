@@ -170,7 +170,6 @@ function render() {
       <div class="grupo">Idiomas</div>
       ${nav('ingles', '🇺🇸', 'Inglês')}
       <div class="grupo">Leitura</div>
-      ${nav('livros', '📖', 'Meus livros')}
       <div class="grupo">Revisão</div>
       ${nav('cartoes', '🧠', 'Flashcards', n ? `<span class="badge">${n}</span>` : '')}
       ${nav('anotacoes', '📝', 'Minhas anotações')}
@@ -196,21 +195,20 @@ function conteudo() {
     case 'cartoes': return telaCartoes();
     case 'anotacoes': return telaAnotacoes();
     case 'provas': return telaProvas();
-    case 'livros': return telaLivros();
     case 'simulado': return telaSimulado();
     case 'redacao': return telaRedacao();
   }
   return '';
 }
 function aposRender() {
-  limpaTimers(); fechaGlossario(); montaPlanilhas(); montaTreinos(); livroAposRender();
+  limpaTimers(); fechaGlossario(); montaPlanilhas(); montaTreinos();
   document.querySelectorAll('audio').forEach(consertaDuracao);
   if (OUVINDO) OUVINDO.tocar = false;
   if (view.name === 'redacao' && view.tab === 'escrever' && S.rd && S.rd.ini) {
     const tick = () => { const el = $('#redTimer'); if (el) el.textContent = tempo((Date.now() - S.rd.ini) / 1000); };
     tick(); timerRed = setInterval(tick, 1000);
   }
-  falaAposRender(); trilhaAposRender(); ipAposRender();
+  falaAposRender(); ipAposRender();
 }
 
 /* ---------- Início ---------- */

@@ -194,7 +194,7 @@ function falaBarra() {
       <span class="fala-aviso" role="status"></span>
       <label>Velocidade <select data-falavel>${FALA_VEL.map(v => `<option value="${v}" ${v === c.vel ? 'selected' : ''}>${String(v).replace('.', ',')}×</option>`).join('')}</select></label>
       <label class="fala-voz">Voz <select data-falavoz>${FALA.natural ? falaOpcoes() : ipVozOpcoes()}</select></label>
-      <button class="fala-des" data-fala="liga" aria-label="Desligar a voz">🔇</button>` : '<button class="fala-pri" data-fala="liga">🔊 Ouvir</button>'; trBotao(); // trilha.js: o atalho da trilha mora nesta barra
+      <button class="fala-des" data-fala="liga" aria-label="Desligar a voz">🔇</button>` : '<button class="fala-pri" data-fala="liga">🔊 Ouvir</button>';
   }
   if (!c.on) return;
   const p = $('[data-fala=pausa]', b), rot = toca ? '⏸ Pausar' : e === 'pausado' ? '▶ Continuar' : '▶ Ouvir'; if (p.textContent !== rot) p.textContent = rot;

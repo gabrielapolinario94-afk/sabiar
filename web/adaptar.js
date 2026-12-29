@@ -22,8 +22,8 @@ const ipInstalado = () => navigator.standalone === true || matchMedia('(display-
 /* ---------- barra de baixo e menu ---------- */
 function ipBarra(dona, n) {
   const b = (nm, ic, rot, extra = '') => `<button class="${dona === nm ? 'on' : ''}" data-go="${nm}" ${dona === nm ? 'aria-current="page"' : ''}><span aria-hidden="true">${ic}</span>${rot}${extra}</button>`;
-  const fora = !['home', 'estudar', 'cartoes', 'livros'].includes(dona);
-  return `<nav class="ip-barra" aria-label="Principal">${b('home', '🏠', 'Início')}${b('estudar', '📚', 'Estudar')}${b('cartoes', '🧠', 'Cartões', n ? `<i class="badge">${n > 99 ? '99+' : n}</i>` : '')}${b('livros', '📖', 'Livros')}<button class="${fora ? 'on' : ''}" data-ip="menu" aria-controls="menu"><span aria-hidden="true">☰</span>Menu</button></nav>`;
+  const fora = !['home', 'estudar', 'cartoes', 'leis'].includes(dona);
+  return `<nav class="ip-barra" aria-label="Principal">${b('home', '🏠', 'Início')}${b('estudar', '📚', 'Estudar')}${b('cartoes', '🧠', 'Cartões', n ? `<i class="badge">${n > 99 ? '99+' : n}</i>` : '')}${b('leis', '⚖️', 'Leis')}<button class="${fora ? 'on' : ''}" data-ip="menu" aria-controls="menu"><span aria-hidden="true">☰</span>Menu</button></nav>`;
 }
 function ipAposRender() {
   document.body.classList.remove('ip-menu');
@@ -52,15 +52,9 @@ async function ipTelaAcesa() {
 /* ---------- sair e voltar ao programa ---------- */
 let ipDia = hoje();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (LV.livro) lvGuarda(true); if (FALA.estado === 'lendo') falaPausaOuSegue(); return; }
+  if (document.hidden) { if (FALA.estado === 'lendo') falaPausaOuSegue(); return; }
   if (ipDia !== hoje()) { ipDia = hoje(); if (view.name === 'home') render(); }
 });
-/* o iPhone só libera a música depois de um toque; e a chave de silêncio não deve calar a trilha */
-document.addEventListener('click', () => {
-  const toca = !!TRI.chave; if (navigator.audioSession) try { navigator.audioSession.type = toca ? 'playback' : 'auto'; } catch (e) {}
-  if (toca && TRI.ctx && TRI.ctx.state !== 'running') TRI.ctx.resume();
-});
-
 /* ---------- backup pela folha de compartilhar ---------- */
 function ipCompartilha(blob, nome) {
   if (ipNativo) { blob.text().then(texto => ipPede({ acao: 'compartilha', nome, texto })).then(ok => { if (!ok) throw 0; }).catch(() => alert('Não consegui preparar o backup. Tente de novo.')); return true; }

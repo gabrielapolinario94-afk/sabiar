@@ -93,9 +93,6 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         case "vozes": replyHandler(vozes(), nil)
         case "cala": cala(); replyHandler(true, nil)
         case "fala": fala(d["texto"] as? String ?? "", voz: d["voz"] as? String ?? "", vel: (d["vel"] as? NSNumber)?.floatValue ?? 1, replyHandler)
-        case "baixa":
-            let urls = (d["urls"] as? [String] ?? []).compactMap { URL(string: $0) }
-            Task { @MainActor in replyHandler(await self.baixa(urls), nil) }
         default: replyHandler(nil, "pedido")
         }
     }
@@ -141,20 +138,6 @@ final class Tela: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         present(a, animated: true) { fim(true, nil) }
     }
-    /// Livros grátis: só dos sites do catálogo. Devolve { dados } em base64 ou { erro }.
-    private func baixa(_ urls: [URL]) async -> [String: String] {
-        let sites = ["gutenberg.pglaf.org", "mirror.cs.odu.edu", "ws-export.wmcloud.org"]
-        var chegou = false
-        for u in urls where u.scheme == "https" && sites.contains(u.host ?? "") {
-            var r = URLRequest(url: u, timeoutInterval: 120)
-            r.setValue("LeitorDeLivros/1.0", forHTTPHeaderField: "User-Agent")
-            guard let (b, resp) = try? await URLSession.shared.data(for: r) else { continue }
-            chegou = true
-            if (resp as? HTTPURLResponse)?.statusCode == 200, b.count < 100_000_000, b.starts(with: [0x50, 0x4b]) { return ["dados": b.base64EncodedString()] }
-        }
-        return ["erro": chegou ? "semarquivo" : "internet"]
-    }
-
     // MARK: janelas, endereços e microfone
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage t: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
         let a = UIAlertController(title: nil, message: t, preferredStyle: .alert)
