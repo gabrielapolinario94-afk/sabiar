@@ -1,0 +1,35 @@
+name: Ledor
+options: { bundleIdPrefix: br.ledor, deploymentTarget: { iOS: "16.4" } }
+targets:
+  Ledor:
+    type: application
+    platform: iOS
+    sources:
+      - Fonte
+      - Icones.xcassets
+      - { path: web, type: folder, buildPhase: resources }
+      - { path: vozes, type: folder, buildPhase: resources }
+    dependencies:
+      - { framework: onnxruntime.xcframework, embed: false }
+      - { sdk: CoreML.framework, weak: true }
+      - { sdk: libc++.tbd }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.ledor.app
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Fonte/Ponte.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Ledor
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: pt-BR
+        CFBundleLocalizations: [pt-BR]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
