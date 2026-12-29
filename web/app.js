@@ -169,7 +169,6 @@ function render() {
       ${nav('leis', '⚖️', 'Biblioteca de leis')}
       <div class="grupo">Idiomas</div>
       ${nav('ingles', '🇺🇸', 'Inglês')}
-      <div class="grupo">Leitura</div>
       <div class="grupo">Revisão</div>
       ${nav('cartoes', '🧠', 'Flashcards', n ? `<span class="badge">${n}</span>` : '')}
       ${nav('anotacoes', '📝', 'Minhas anotações')}
