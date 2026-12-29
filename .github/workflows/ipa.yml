@@ -3,7 +3,7 @@ on: { push: { branches: [ledor] } }
 permissions: { contents: read }
 jobs:
   teste:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } } # grupos diferentes: às vezes um deles fica sem máquina livre
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26] } } # grupos diferentes: às vezes um deles fica sem máquina livre
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -19,7 +19,7 @@ jobs:
       - name: Testar no iPhone simulado
         run: |
           cp teste.js web/_teste.js && xcodegen --quiet
-          xcodebuild -project Ledor.xcodeproj -target Ledor -configuration Release -sdk iphonesimulator ARCHS=arm64 SYMROOT="$PWD/sim" build -quiet
+          xcodebuild -project Ledor.xcodeproj -target Ledor -configuration Release -sdk iphonesimulator ARCHS=$(uname -m) SYMROOT="$PWD/sim" build -quiet
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" >/dev/null
           xcrun simctl install "$ID" sim/Release-iphonesimulator/Ledor.app && xcrun simctl launch "$ID" br.ledor.app
