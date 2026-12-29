@@ -55,6 +55,7 @@ jobs:
         run: |
           xcodegen --quiet
           xcodebuild -project Sabiar.xcodeproj -target Sabiar -configuration Release -sdk iphoneos SYMROOT="$PWD/dev" build -quiet
+          if grep -a -q -E "data.microsoft.com|ORT_DISABLE_TELEMETRY" dev/Release-iphoneos/Sabiar.app/Sabiar; then echo "motor com envio de estatisticas"; exit 1; fi
           mkdir -p Payload resultado && cp -R dev/Release-iphoneos/Sabiar.app Payload/ && otool -L Payload/Sabiar.app/Sabiar && zip -qry resultado/Sabiar.ipa Payload && ls -la resultado
       - uses: actions/upload-artifact@v4
         with: { name: Sabiar, path: resultado, compression-level: 0 }

@@ -4,7 +4,8 @@ import base64, concurrent.futures as cf, hashlib, io, json, os, shutil, subproce
 import numpy as np, onnx
 from onnx import helper, numpy_helper, TensorProto
 HF = 'https://huggingface.co/Supertone/supertonic-3/resolve/3cadd1ee6394adea1bd021217a0e650ede09a323/'
-NU = 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg'
+# 1.28.0 de propósito: da 1.29 em diante a versão para iPhone manda estatísticas de uso à Microsoft.
+NU = 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.28.0/microsoft.ml.onnxruntime.1.28.0.nupkg'
 MODELOS = {'duration_predictor': 'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db', 'text_encoder': 'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff',
            'vector_estimator': '883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c', 'vocoder': '085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba'}
 def pega(u):
@@ -13,7 +14,7 @@ def pega(u):
         except OSError:
             if i == 3: raise
 def motor():
-    b = pega(NU); assert base64.b64encode(hashlib.sha512(b).digest()).decode() == 'fj2P9s5o2s5MvwwdDiCF4frwXUJed1gLh1wb0igCUnonbrvfoHMmAFtaj9atgYbBflcQtE3FQ6zGv/s75FQEsQ==', 'motor diferente do esperado'
+    b = pega(NU); assert base64.b64encode(hashlib.sha512(b).digest()).decode() == '2X2D0DH6dEzWfath6I3uzItsPBGxqYlRsPz3OFK7S9Tfk10McWdKGegNjT8KmOAtkSno3yTF9eo43mDvn9salw==', 'motor diferente do esperado'
     z = zipfile.ZipFile(io.BytesIO(b)); open('motor.zip', 'wb').write(z.read('runtimes/ios/native/onnxruntime.xcframework.zip')); open('vozes/LICENCA-onnxruntime.txt', 'wb').write(z.read('LICENSE'))
     subprocess.run(['unzip', '-qo', 'motor.zip', '-d', '.'], check=True); os.remove('motor.zip'); shutil.rmtree('__MACOSX', ignore_errors=True)
 def modelo(n):
